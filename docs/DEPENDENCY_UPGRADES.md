@@ -22,7 +22,7 @@ The Python Redis client and Redis server are separately versioned. `@types/node`
 
 ## Reproducible installation and verification
 
-The source distribution includes both lockfiles. Docker uses `uv sync --locked` for Python dependencies and `npm ci` for the frontend build. **Installation does not require regenerating the lockfiles or applying dependency upgrade scripts.**
+The source distribution includes both lockfiles. Docker first validates the Python project's declared dependencies against `uv.lock` and its bundled artifact hashes, then installs with `uv sync --frozen --extra test --no-editable` without resolving new versions. GitHub CI performs an additional native `uv lock --check` using uv 0.13.8 and Python 3.15.2. The frontend build uses `npm ci`. **Installation does not require regenerating lockfiles or running dependency upgrade scripts.**
 
 From the repository root on an idle Docker test installation:
 

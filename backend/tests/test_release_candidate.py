@@ -22,7 +22,7 @@ def test_release_checker_distinguishes_source_checkout_from_minimal_image(tmp_pa
     import sys
     for rel in ('scripts/check_release_candidate.py', 'backend/pyproject.toml',
                 'backend/uv.lock', 'frontend/package.json',
-                'frontend/package-lock.json', 'docker-compose.yml'):
+                'frontend/package-lock.json', 'docker-compose.yml', 'release-metadata.sha256'):
         dst = tmp_path / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / rel, dst)
@@ -70,7 +70,7 @@ def test_runtime_metadata_mismatch_reports_observed_version(tmp_path):
     import sys
     for rel in ('scripts/check_release_candidate.py', 'backend/pyproject.toml',
                 'backend/uv.lock', 'frontend/package.json',
-                'frontend/package-lock.json', 'docker-compose.yml'):
+                'frontend/package-lock.json', 'docker-compose.yml', 'release-metadata.sha256'):
         dst = tmp_path / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / rel, dst)
@@ -79,8 +79,7 @@ def test_runtime_metadata_mismatch_reports_observed_version(tmp_path):
     check = subprocess.run([sys.executable, str(tmp_path / 'scripts/check_release_candidate.py'), '--runtime-only'],
                            capture_output=True, text=True)
     assert check.returncode != 0
-    assert "found version='0.0.0'" in check.stderr
-    assert 'running Docker image' in check.stderr
+    assert 'checksum mismatch: backend/pyproject.toml' in check.stderr
 
 
 def test_verify_checks_checkout_before_image_and_image_uses_runtime_mode():
@@ -96,7 +95,9 @@ def test_container_install_fails_closed_on_missing_locks():
     docker = (ROOT / 'backend/Dockerfile').read_text()
     assert 'test -s uv.lock' in docker
     assert 'COPY frontend/package.json frontend/package-lock.json ./frontend/' in docker
-    assert 'uv sync --locked --extra test' in docker
+    assert 'python /app/scripts/check_release_candidate.py --runtime-only' in docker
+    assert 'uv sync --frozen --extra test --no-editable' in docker
+    assert 'uv sync --locked' not in docker
     assert 'uv sync --extra test' not in docker
     setup = (ROOT / 'scripts/setup.sh').read_text()
     assert 'will not re-resolve dependencies' in setup
@@ -169,7 +170,7 @@ def test_version_sync_can_repair_a_stale_generated_manifest(tmp_path):
     import shutil
     import sys
     for rel in ('scripts/sync_release_version.py', 'backend/pyproject.toml', 'backend/uv.lock',
-                'frontend/package.json', 'frontend/package-lock.json', 'docker-compose.yml'):
+                'frontend/package.json', 'frontend/package-lock.json', 'docker-compose.yml', 'release-metadata.sha256'):
         dst = tmp_path / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / rel, dst)
@@ -184,3 +185,15 @@ def test_version_sync_can_repair_a_stale_generated_manifest(tmp_path):
     assert repair.returncode == 0, repair.stderr
     check = subprocess.run([sys.executable, tool, '--check'], capture_output=True, text=True)
     assert check.returncode == 0, check.stderr
+
+
+def test_native_uv_lock_check_required_in_ci():
+    workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+    assert "uv==0.13.8" in workflow
+    assert 'uv lock --check --python' in workflow
+    dockerfile = (ROOT / 'backend/Dockerfile').read_text()
+    assert dockerfile.index('check_release_candidate.py --runtime-only') < dockerfile.index('uv sync --frozen')
+    # The full release verification suite still checks uv's native lock freshness.
+    verify = (ROOT / 'scripts/verify.sh').read_text()
+    assert 'uv lock --check' in verify
+    assert 'uv run --locked' in verify

@@ -60,7 +60,7 @@ def test_dependency_change_cannot_pass_with_old_uv_lock(tmp_path):
                 'backend/pyproject.toml', 'backend/uv.lock',
                 'frontend/package.json', 'frontend/package-lock.json',
                 'frontend/Dockerfile', 'frontend/tests/ui.test.mjs',
-                '.github/workflows/ci.yml', 'docker-compose.yml'):
+                '.github/workflows/ci.yml', 'docker-compose.yml', 'release-metadata.sha256'):
         dst = tmp_path / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / rel, dst)
@@ -78,7 +78,7 @@ def test_dependency_change_cannot_pass_with_old_uv_lock(tmp_path):
     result = subprocess.run([sys.executable, str(checker), '--runtime-only'],
                             capture_output=True, text=True)
     assert result.returncode != 0
-    assert 'regenerate lock with uv' in result.stderr
+    assert 'checksum mismatch: backend/pyproject.toml' in result.stderr
 
 
 def test_backend_image_contains_ci_workflow_for_dependency_upgrade_contract():

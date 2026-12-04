@@ -18,6 +18,7 @@ CI uses read-only repository permissions where possible; CodeQL has permission t
 ```bash
 # Standard library checks (Python >=3.11):
 python3 scripts/check_release_candidate.py
+sha256sum --check release-metadata.sha256
 python3 scripts/check_publication.py
 python3 -m compileall -q backend/app scripts
 
@@ -44,7 +45,7 @@ npm test
 npm run build
 ```
 
-The backend production image uses Python 3.15.2 and `uv sync --locked`; frontend uses Node 26 and `npm ci`. Locked Python and npm dependencies are committed and checked on each CI run.
+The backend production image uses Python 3.15.2 and `uv sync --frozen` after checking the bundled project metadata and dependency hashes. The frontend uses Node 26 and `npm ci`. GitHub CI additionally runs `uv lock --check` with uv 0.13.8 and Python 3.15.2 before the full offline Docker suite. Both lockfiles are included in source distributions and verified on CI.
 
 **Regression gates:** the focused regression script covers vision-page caching/retries, rejected-response diagnostics, page progress, and backend/frontend callback contracts. These checks run without real OpenRouter calls.
 

@@ -84,6 +84,30 @@ Deletion is available through the app/API with correct run state, archive mainte
 
 These tests can restart and modify isolated service test state; use a disposable/idle stack. Do **not** accidentally run `test_release.sh` without `--offline`, as the default invokes paid tests. See [CI and testing](CI_AND_TESTING.md).
 
+## Deploying a complete source ZIP
+
+A complete source ZIP can be installed from a clean staging directory using
+`scripts/install_release_zip.sh`. Supply the archive path and an absolute target
+project directory. The installer verifies the bundled checksum manifest before
+activating the source, copies the existing private `.env`, and performs an
+uncached build before recreating the application containers. It keeps a dated
+backup of the preceding *source tree* outside the active project directory.
+Docker-managed volumes are not deleted by the installer. If the build fails,
+the preceding source tree is restored and the failed source is retained for
+inspection. Any failure after containers start requires normal service health
+checks; source rollback is not an automatic data or runtime rollback.
+
+Only one deployment runs at a time. The installer uses a kernel advisory lock
+and releases it when it completes or is interrupted. Docker builds, setup, and
+background telemetry do not inherit that lock. The small coordination file
+(`.pdf-processor-deploy.lock`) may remain on disk without being locked; **do
+not delete it** to unblock a deployment, as unlinking a lock path can defeat
+mutual exclusion. If a deployment reports another active installer, check for
+an installer process that is genuinely still running before retrying.
+
+Do not overlay ZIP contents onto a live source tree. Partial extraction can
+combine old manifests with new locks, defeating reproducibility.
+
 ## Release upgrades and stale containers
 
 Each application service (`api`, `worker`, `frontend`) carries a release label in

@@ -12,6 +12,16 @@ elif [[ "$#" -gt 0 ]]; then
   exit 2
 fi
 
+# Refuse mixed release metadata before any Docker image is built. Versioned
+# source ZIPs must be extracted as a complete snapshot, not overlaid piecemeal.
+if ! command -v sha256sum >/dev/null 2>&1 || \
+   ! (sha256sum --check --status release-metadata.sha256); then
+  echo 'ERROR: release source metadata do not match this package.' >&2
+  echo 'Extract the complete version-matched release ZIP into a clean source directory.' >&2
+  echo 'Check backend/pyproject.toml, backend/uv.lock and frontend manifests; do not combine releases.' >&2
+  exit 1
+fi
+
 if ! command -v docker >/dev/null 2>&1; then
   echo 'Docker is missing. Install Docker Engine and the Compose v2 plugin (see README).' >&2
   exit 1
@@ -118,7 +128,8 @@ frontend_lock_version=""
 if [[ -s frontend/package-lock.json ]]; then
   frontend_lock_version="$(grep -m1 '"version"' frontend/package-lock.json | cut -d '"' -f4)"
 fi
-if [[ -z "$frontend_version" || "$frontend_lock_version" != "$frontend_version" ]]; then
+if [[ -z "$frontend_version" || "$frontend_version" != "$backend_version" || \
+      "$frontend_lock_version" != "$backend_version" ]]; then
   echo 'ERROR: frontend/package-lock.json missing or stale; release installation will not re-resolve dependencies.' >&2
   echo "Use the complete v${backend_version} ZIP. For an intentional dependency update run scripts/lock_frontend.sh and reverify." >&2
   exit 1
@@ -128,6 +139,12 @@ echo 'PASS: bundled Python and npm dependency lock versions match their manifest
 echo 'Starting/updating the application (existing RustFS object volume is preserved)...'
 # No implicit teardown or volume deletion. Use docker compose down -v only when
 # the operator explicitly wants to discard the entire application state.
+# Verify the source snapshot again immediately before Docker takes its build
+# context. The source must not be changed concurrently during deployment.
+if ! sha256sum --check --status release-metadata.sha256; then
+  echo 'ERROR: release source metadata changed during installation; aborting build.' >&2
+  exit 1
+fi
 echo 'Building and starting services...'
 docker compose up --build -d
 # A successful image build alone does not prove that previously running

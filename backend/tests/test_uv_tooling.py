@@ -22,7 +22,9 @@ def test_docker_uses_uv_for_dependency_installation():
     dockerfile = (BACKEND / "Dockerfile").read_text()
     assert "python:3.15.2-slim-trixie" in dockerfile
     assert "ghcr.io/astral-sh/uv:0.13.8" in dockerfile
-    assert "uv sync --locked --extra test" in dockerfile
+    assert "python /app/scripts/check_release_candidate.py --runtime-only" in dockerfile
+    assert "uv sync --frozen --extra test --no-editable" in dockerfile
+    assert "uv sync --locked" not in dockerfile
     assert "pip install" not in dockerfile
     assert "UV_PYTHON_DOWNLOADS=never" in dockerfile
     # uv must run with pyproject.toml in the current directory; tests also

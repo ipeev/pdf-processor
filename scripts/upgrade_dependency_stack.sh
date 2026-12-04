@@ -33,10 +33,13 @@ if [[ "$mode" == 'upgrade' ]] && grep -Fq '"redis==8.1.0"' backend/pyproject.tom
   echo 'Do not rerun the one-shot upgrade preparation against an upgraded release.' >&2
   exit 2
 fi
-# Fail before modifying files when the starting lock/manifest metadata is
-# inconsistent; do not conceal source drift by resolving new locks.
-python3 scripts/sync_release_version.py --check
-python3 scripts/check_release_candidate.py
+# A one-shot upgrade requires a consistent starting point. Resume can be
+# called after dependency resolution, so refresh the checksum manifest only
+# after validating the desired upgraded targets and resolved lockfiles.
+if [[ "$mode" == 'upgrade' ]]; then
+  python3 scripts/sync_release_version.py --check
+  python3 scripts/check_release_candidate.py
+fi
 # Explicitly prevent paid calls even if .env contains a local provider key.
 export OPENROUTER_API_KEY='' RUN_LIVE_TESTS=0
 export OPENROUTER_MONITOR_ENABLED=true OBSERVABILITY_ENABLED=true
@@ -85,6 +88,8 @@ for image in ('node:26-bookworm-slim', 'nginx:1.31-alpine'):
         raise SystemExit(f'FAIL: Dockerfile does not use {image}')
 print('PASS: all eight requested upgrade targets are present in the manifests.')
 PY_CHECK_UPGRADES
+  python3 scripts/sync_release_version.py --write
+  python3 scripts/check_release_candidate.py
   printf '%s\n' 'PASS: resolved locks verified; resuming local Docker tests.'
   printf '%s\n' 'NOTE: publication scan is intentionally deferred; local .env is private.'
   run_offline_gates
@@ -110,7 +115,7 @@ backup="$PWD/$backup_dir/before-dependency-upgrades-$(date -u +%Y%m%dT%H%M%SZ)-$
 tar -czf "$backup" -- \
   backend/pyproject.toml backend/uv.lock \
   frontend/package.json frontend/package-lock.json frontend/Dockerfile \
-  frontend/tests/ui.test.mjs .github/workflows/ci.yml
+  frontend/tests/ui.test.mjs .github/workflows/ci.yml release-metadata.sha256
 printf 'Local source backup: %s\n' "$backup"
 printf 'To restore source files: tar -xzf %q -C %q\n' "$backup" "$PWD"
 trap 'echo "Upgrade failed. Source backup is: $backup" >&2' ERR
@@ -128,6 +133,7 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
   --mount "type=bind,src=$(pwd)/frontend,dst=/workspace" --workdir /workspace \
   "$node_image" npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 printf '\n=== Preflight: reject incomplete upgrades and inconsistent locks ===\n'
+python3 scripts/sync_release_version.py --write
 python3 scripts/sync_release_version.py --check
 python3 scripts/check_release_candidate.py
 # Do NOT call check_publication.py against an installed development checkout.

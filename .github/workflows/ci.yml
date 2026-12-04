@@ -29,11 +29,19 @@ jobs:
         with:
           python-version: '3.15.2'
 
+      - name: Validate Python lockfile using pinned uv resolver
+        run: |
+          python3 -m pip install --disable-pip-version-check --no-deps 'uv==0.13.8'
+          uv --version
+          cd backend
+          uv lock --check --python "$(command -v python3)"
+
       - name: Python source and dependency verification (no provider access)
         run: |
           python3 --version
           python3 scripts/check_publication.py
           python3 scripts/sync_release_version.py --check
+          sha256sum --check release-metadata.sha256
           python3 scripts/check_release_candidate.py
           python3 -m compileall -q backend/app scripts
           find scripts -type f -name '*.sh' -print0 | xargs -0 -r bash -n
@@ -93,6 +101,9 @@ jobs:
           grep -qx 'OPENROUTER_MONITOR_ENABLED=true' .env
           grep -qx 'OBSERVABILITY_ENABLED=true' .env
           docker compose config -q
+
+      - name: Verify clean Docker builds (no cached application layers)
+        run: docker compose build --no-cache api worker frontend
 
       - name: Full backend, frontend and real-service verification (NO PAID API calls)
         env:

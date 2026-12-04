@@ -32,6 +32,7 @@ COPY frontend/package.json frontend/package-lock.json ./frontend/
 COPY samples/ ./samples/
 COPY scripts/ ./scripts/
 COPY docker-compose.yml ./docker-compose.yml
+COPY release-metadata.sha256 ./release-metadata.sha256
 # Dependency-upgrade contract tests exercise the actual checked-in CI workflow.
 # It is public configuration, not a secret; no Markdown documentation is copied.
 COPY .github/workflows/ci.yml ./.github/workflows/ci.yml
@@ -39,12 +40,18 @@ COPY .github/workflows/ci.yml ./.github/workflows/ci.yml
 # Run uv in the Python project directory (not the repository root).
 WORKDIR /app/backend
 
-# Use the bundled lockfile; never resolve dependencies implicitly.
-# Build-time uv cache must not be baked into the unprivileged runtime image.
+# Check the bundled manifest, pinned package versions, lock hashes and
+# release labels before installing.  The lock's full resolver check runs in
+# CI with uv 0.13.8 and Python 3.15.2.  Use --frozen only for the subsequent
+# Docker installation: do not re-resolve the already reviewed lockfile here.
+# The uv cache is mounted, not baked into the non-root runtime image.
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     export UV_CACHE_DIR=/root/.cache/uv; \
-    test -s uv.lock \
-    && uv sync --locked --extra test --no-editable \
+    cd /app && sha256sum --check release-metadata.sha256 \
+    && cd /app/backend \
+    && test -s uv.lock \
+    && python /app/scripts/check_release_candidate.py --runtime-only \
+    && uv sync --frozen --extra test --no-editable \
     && chown -R 10001:10001 /app/backend
 
 # The application, worker and ad hoc test commands never run as root.

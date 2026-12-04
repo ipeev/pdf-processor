@@ -26,6 +26,19 @@ def main():
     parser.add_argument('--runtime-only', action='store_true',
                         help='Check packaged manifests and locks in the minimal Docker image (no public docs).')
     args = parser.parse_args()
+    checksum_path = ROOT / 'release-metadata.sha256'
+    require(checksum_path.is_file(), 'missing release-metadata.sha256; source archive may be incomplete')
+    expected_paths = ('backend/pyproject.toml', 'backend/uv.lock', 'frontend/package.json',
+                      'frontend/package-lock.json', 'docker-compose.yml')
+    checksums = checksum_path.read_text().splitlines()
+    require(len(checksums) == len(expected_paths), 'invalid release metadata checksum manifest')
+    for entry, rel in zip(checksums, expected_paths):
+        import re
+        m = re.fullmatch(r'([0-9a-f]{64})  (.+)', entry)
+        require(m is not None and m.group(2) == rel,
+                f'invalid release checksum entry for {rel}')
+        require((ROOT / rel).is_file() and hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == m.group(1),
+                f'release source metadata checksum mismatch: {rel}; extract one complete release ZIP')
     backend = tomllib.loads((ROOT / 'backend/pyproject.toml').read_text())['project']
     uvpath = ROOT / 'backend/uv.lock'
     npmpath = ROOT / 'frontend/package-lock.json'

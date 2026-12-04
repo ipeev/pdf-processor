@@ -25,7 +25,28 @@ chmod 600 .env
 ./scripts/setup.sh --no-prompt
 ```
 
-Alternatively, extract the source ZIP and run the same commands from its `pdf-processor/` root. The setup script preserves existing `.env` and Docker named volumes, checks lockfiles, builds containers, initializes buckets/indexes and validates readiness. For interactive credential input, run `./scripts/setup.sh` without `--no-prompt`.
+Alternatively, extract the source ZIP and run the same commands from its `pdf-processor/` root. The setup script preserves existing `.env` and Docker named volumes, verifies the release metadata checksums and lockfiles, builds containers, initializes buckets/indexes and validates readiness. Extract each source ZIP as a complete snapshot into a clean directory; mixing files from different versions is rejected. For interactive credential input, run `./scripts/setup.sh` without `--no-prompt`.
+
+## Verified source ZIP installation
+
+For a complete ZIP distribution, use the bundled installer to deploy a clean,
+version-consistent source snapshot to an **absolute** Linux project path:
+
+```bash
+unzip -p pdf-processor-vX.Y.Z-full.zip pdf-processor/scripts/install_release_zip.sh | \
+  bash -s -- pdf-processor-vX.Y.Z-full.zip /absolute/path/to/pdf-processor
+```
+
+The installer checks archive paths, release metadata digests, dependency locks
+and public-source safety before replacing the source directory. It retains the
+existing private `.env`, stores the previous source tree outside the project,
+performs an uncached Docker build, and runs offline acceptance tests. It does
+not delete Docker named volumes. For a check without installing, add
+`--verify-only` before the ZIP path. The deployment host needs Python 3.11+,
+`unzip`, `sha256sum`, `flock`, `setsid` (util-linux), and Docker Compose; application Python remains inside Docker. If an upload
+transport renames the ZIP while staging it, pass `--original-filename
+pdf-processor-vX.Y.Z-full.zip` before the temporary ZIP path; the installer
+verifies the supplied name against the version contained in the archive.
 
 ## Open the UI
 

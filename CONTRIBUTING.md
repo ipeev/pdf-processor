@@ -15,7 +15,7 @@ Thanks for helping improve PDF Processor. This project is currently optimized fo
 - Backend: Python 3.15.2 in Docker; FastAPI, `uv`, `backend/uv.lock`.
 - Frontend: Node 26, React 19, TypeScript, Vite, `frontend/package-lock.json`.
 - Services: Redis, RustFS, OpenSearch via Docker Compose.
-- `npm ci` and `uv sync --locked` are deliberate reproducible installs. Lockfile changes should be reviewed together with updated manifests and verified by `scripts/check_release_candidate.py`.
+- `npm ci` and the Python `uv.lock` are reproducible installs. Docker validates local dependency metadata and installs using `uv sync --frozen`; GitHub CI separately verifies the full Python resolution with pinned `uv lock --check`. Lockfile changes should be reviewed together with updated manifests and verified by `scripts/check_release_candidate.py`.
 - Do not modify the existing parser values (`pypdf`, `gemini`, `gpt5_mini`, `vision_figures`) without updating both backend and frontend validation/tests.
 
 ## Testing policy

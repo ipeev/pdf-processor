@@ -10,6 +10,7 @@ This is a **public source release**, not a declaration that the self-hosted appl
 
 ```bash
 python3 scripts/sync_release_version.py --check
+sha256sum --check release-metadata.sha256
 python3 scripts/check_release_candidate.py
 python3 scripts/check_publication.py
 python3 -m compileall -q backend/app scripts
