@@ -1,6 +1,6 @@
 # Python 3.15.2 is selected by the base image. uv installs dependencies
 # locked by the bundled backend/uv.lock (missing lock fails the build).
-FROM python:3.15.2-slim-trixie
+FROM python:3.15.3-slim-trixie
 
 RUN python -c "import sys; assert sys.version_info[:3] == (3, 15, 2), sys.version"
 
